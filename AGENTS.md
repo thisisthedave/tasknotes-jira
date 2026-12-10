@@ -1,5 +1,9 @@
 # Obsidian community plugin
 
+## Shared Obsidian development skill
+
+Always load and follow the global `$obsidian-dev` skill before starting work in this repository. Read `~/.codex/skills/obsidian-dev/SKILL.md` directly if skill discovery is unavailable.
+
 ## Project overview
 
 - Target: Obsidian Community Plugin (TypeScript → bundled JavaScript).
