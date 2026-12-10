@@ -10,9 +10,11 @@ export const en: TranslationTree = {
 	},
 	import: {
 		modalTitle: 'Import Jira issue as task', issueKey: 'Jira issue key', issueKeyPlaceholder: 'PROJ-1234', action: 'Import',
-		success: 'Imported {title} from Jira.',
+		success: 'Jira task ready in TaskNotes: {title}',
 		errors: {
 			invalidIssueKey: 'Enter a Jira key such as PROJ-1234.', jiraUnavailable: 'Enable and configure Jira Issue before importing.',
+			invalidOverrides: 'Task overrides must be a valid JSON object.',
+			invalidOverrideField: 'Invalid TaskNotes creation override for {field}.',
 			tasknotesUnavailable: 'Enable a compatible TaskNotes version before importing.', fetchFailed: 'Jira Issue could not retrieve that issue.',
 			creationFailed: 'TaskNotes could not create the imported task.', unknown: 'The Jira issue could not be imported.',
 		},

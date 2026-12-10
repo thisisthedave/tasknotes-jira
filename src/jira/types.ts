@@ -10,8 +10,9 @@ export interface JiraFieldMappingSettings {
 	enumRemaps: { status: JiraEnumRemap[]; priority: JiraEnumRemap[]; contexts: JiraEnumRemap[] };
 }
 export interface UserMappedField { id: string; displayName: string; key: string; type: 'text' | 'number' | 'date' | 'boolean' | 'list' }
-export interface JiraIssue { key: string; fields: Record<string, unknown> & { summary: string } }
+export interface JiraIssue { key: string; fields: Record<string, unknown> & { summary: string }; self?: unknown; url?: unknown; account?: { host?: unknown } }
 export interface TaskCreationData {
+	[field: string]: unknown;
 	creationContext?: string; id?: string; title: string; details?: string; status?: string; priority?: string;
 	due?: string; scheduled?: string; timeEstimate?: number; dateCreated?: string; dateModified?: string;
 	completedDate?: string; recurrence?: string; tags?: string[]; projects?: string[]; contexts?: string[];

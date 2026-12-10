@@ -19,7 +19,8 @@ function parseIssue(value: unknown): JiraIssue {
 	if (typeof key !== 'string' || !key.trim() || !fields || typeof fields !== 'object' || Array.isArray(fields) || typeof summary !== 'string' || !summary.trim()) {
 		throw new JiraIssueAdapterError('invalid-response', 'Jira returned an issue without a key, fields, or summary.');
 	}
-	return value as JiraIssue;
+	try { return { ...value, key: normalizeJiraIssueKey(key), fields } as JiraIssue; }
+	catch (error) { throw new JiraIssueAdapterError('invalid-response', 'Jira returned an invalid issue key.', error); }
 }
 export function normalizeJiraIssueKey(value: string): string {
 	const key = value.trim().toUpperCase();

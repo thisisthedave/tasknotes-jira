@@ -40,6 +40,45 @@ After the dependencies are configured:
 
 The companion plugin retrieves the issue through Jira Issue and submits the mapped task through TaskNotes’ public API. TaskNotes remains responsible for applying task defaults, generating a safe filename, writing the note, and updating its cache.
 
+### Import from PowerShell
+
+Launch `obsidian://tasknotes-jira-import` to import without the dialog. Only `issueKey` is required. Supply `vault` to target a specific vault by name or ID. Enable TaskNotes Jira, TaskNotes, and Jira Issue in that vault before launching the URI.
+
+```powershell
+$vault = 'Obsidian Sandbox'
+$issueKey = 'PROJ-1234'
+$encodedVault = [uri]::EscapeDataString($vault)
+$encodedKey = [uri]::EscapeDataString($issueKey)
+$importUri = "obsidian://tasknotes-jira-import?vault=$encodedVault&issueKey=$encodedKey"
+Start-Process $importUri
+```
+
+For an import with overrides, encode a JSON object and add it to the same base URI. Replace the example status and custom property with values from your vault.
+
+```powershell
+$overrides = @{
+    title = 'Review the Jira issue'
+    status = 'in-progress'
+    due = '2027-01-15'
+    customFrontmatter = @{ 'review-needed' = $true }
+}
+$json = ConvertTo-Json -InputObject $overrides -Depth 20 -Compress
+Start-Process "$importUri&overrides=$([uri]::EscapeDataString($json))"
+```
+
+Use TaskNotes field IDs for built-in overrides. Use a custom field’s frontmatter key or catalog ID at the top level, or put its frontmatter key in `customFrontmatter`. TaskNotes Jira uses the installed TaskNotes field catalog and model validator to check overrides. Explicit values take precedence over Jira mappings. Omitted values follow the mapping and TaskNotes creation defaults. If the mapped status does not match a configured TaskNotes status, TaskNotes supplies its default.
+
+The note stores the canonical issue key in `jiraIssueKey` and the browser URL in `jiraIssueUrl` when Jira supplies a usable URL or host. It also keeps the `JIRA:KEY` backlink. Retrying an import returns the existing note and leaves its contents intact.
+
+**Launching the URI does not confirm the import succeeded.** Obsidian reports the result in a notice. For automation, use the [Obsidian CLI](https://obsidian.md/help/cli) to wait for the note to appear and inspect it. The search also finds an existing note on retry, so read the resulting note if you need to verify specific field values.
+
+```powershell
+$query = "[jiraIssueKey:${issueKey}]"
+obsidian "vault=$vault" search "query=$query" format=json
+# Once a result appears, use its vault-relative path.
+obsidian "vault=$vault" read "path=tasks/Review the Jira issue.md"
+```
+
 ## Privacy and security
 
 TaskNotes Jira does not implement Jira authentication and should not store Jira credentials. Jira requests and account configuration are delegated to Jira Issue. Sample issue data is held only in memory for the settings preview and is not saved in this plugin’s settings.
@@ -48,7 +87,7 @@ Jira issues can contain sensitive project information. Review raw JSON before co
 
 ## Compatibility
 
-This plugin requires the TaskNotes runtime API v1 with the `tasks.write` capability and the Jira Issue `api.base.getIssue` API. It detects missing or incompatible dependencies at runtime and reports actionable notices.
+This plugin requires the TaskNotes runtime API v1 with task reading and creation and the Jira Issue `api.base.getIssue` API. Overrides also require the TaskNotes runtime field catalog and model validator. The plugin reports missing or incompatible dependencies in Obsidian.
 
 ## Troubleshooting
 

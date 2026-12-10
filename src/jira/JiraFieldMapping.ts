@@ -39,7 +39,38 @@ function date(value: unknown): string | undefined { const parsed = text(value); 
 function boolean(value: unknown): boolean | undefined { if (typeof value === 'boolean') return value; const parsed = text(value)?.toLowerCase(); return ['true', 'yes', '1'].includes(parsed ?? '') ? true : ['false', 'no', '0'].includes(parsed ?? '') ? false : undefined; }
 function remap(value: string | undefined, maps: JiraEnumRemap[]): string | undefined { if (!value) return undefined; return maps.find((map) => map.jiraValues.some((incoming) => incoming.toLowerCase() === value.toLowerCase()))?.taskValue || value; }
 export function buildJiraIssueBacklink(issue: JiraIssue): string { return `JIRA:${issue.key}`; }
-export function prependJiraIssueBacklink(details: string | undefined, issue: JiraIssue): string { const existing = details?.trim() ?? ''; const key = issue.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); if (new RegExp(`\\bJIRA\\s*:\\s*${key}\\b`, 'i').test(existing)) return existing; return existing ? `${buildJiraIssueBacklink(issue)}\n\n${existing}` : buildJiraIssueBacklink(issue); }
+/** Recognizes this issue's Jira Issue macro, including in notes imported by older versions. */
+export function hasJiraIssueBacklink(details: string, issueKey: string): boolean {
+	const key = issueKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	return new RegExp(`\\bJIRA\\s*:\\s*${key}\\b`, 'i').test(details);
+}
+
+export function prependJiraIssueBacklink(details: string | undefined, issue: JiraIssue): string { const existing = details?.trim() ?? ''; if (hasJiraIssueBacklink(existing, issue.key)) return existing; return existing ? `${buildJiraIssueBacklink(issue)}\n\n${existing}` : buildJiraIssueBacklink(issue); }
+
+/** Preserves a browser URL or derives it from Jira's REST URL or account host. */
+export function getJiraIssueUrl(issue: JiraIssue): string | undefined {
+	for (const [source, candidate] of Object.entries({ url: issue.url, self: issue.self, host: issue.account?.host })) {
+		if (typeof candidate !== 'string' || !candidate.trim()) continue;
+		try {
+			const value = candidate.trim();
+			const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(value) ? value : `https://${value}`);
+			if (url.protocol !== 'https:' && url.protocol !== 'http:') continue;
+			url.username = '';
+			url.password = '';
+			url.search = '';
+			url.hash = '';
+			const browse = url.pathname.indexOf('/browse/');
+			const rest = url.pathname.indexOf('/rest/');
+			if (rest < 0 && (source === 'url' || browse >= 0)) return url.href;
+			const base = browse >= 0 ? url.pathname.slice(0, browse) : rest >= 0 ? url.pathname.slice(0, rest) : url.pathname.replace(/\/$/, '');
+			url.pathname = `${base}/browse/${encodeURIComponent(issue.key)}`;
+			return url.href;
+		} catch {
+			continue;
+		}
+	}
+	return undefined;
+}
 function normalizeSource(value: unknown): JiraValueSource | null { return isRecord(value) && MODES.has(value.mode as JiraValueSourceMode) ? { mode: value.mode as JiraValueSourceMode, value: typeof value.value === 'string' ? value.value : '' } : null; }
 function normalizeSources(value: unknown, fallback: JiraValueSource[]): JiraValueSource[] { if (!Array.isArray(value)) return fallback.map((source) => ({ ...source })); const sources = value.map(normalizeSource).filter((source): source is JiraValueSource => !!source); return value.length && !sources.length ? fallback.map((source) => ({ ...source })) : sources; }
 function normalizeRemaps(value: unknown): JiraEnumRemap[] { return Array.isArray(value) ? value.filter(isRecord).map((entry) => ({ taskValue: typeof entry.taskValue === 'string' ? entry.taskValue.trim() : '', jiraValues: flatten(entry.jiraValues) })).filter((entry) => entry.taskValue && entry.jiraValues.length) : []; }
