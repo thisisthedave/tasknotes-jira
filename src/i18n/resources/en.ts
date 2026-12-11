@@ -33,7 +33,7 @@ export const en: TranslationTree = {
 		placeholders: { template: '$key $fields.summary', path: 'fields.summary' },
 		preview: {
 			resolved: 'Resolved values', alias: 'Jira preview', missing: 'Missing', invalid: 'Invalid', raw: 'Raw Jira JSON',
-			rawDescription: 'Collapsed by default. The on-screen payload is capped; copy uses the complete payload.', copyAria: 'Copy raw JSON',
+			rawDescription: 'Collapsed by default. The on-screen payload is capped; copy uses the complete payload.', copy: 'Copy', copyAria: 'Copy raw JSON',
 			copied: 'Copied Jira JSON.', copyFailed: 'Could not copy Jira JSON.', truncated: 'Preview truncated.',
 		},
 		fields: { id: 'ID', title: 'Title', details: 'Details', status: 'Status', priority: 'Priority', due: 'Due', scheduled: 'Scheduled', timeEstimate: 'Time estimate', dateCreated: 'Date created', dateModified: 'Date modified', completedDate: 'Completed date', recurrence: 'Recurrence', tags: 'Tags', projects: 'Projects', contexts: 'Contexts' },

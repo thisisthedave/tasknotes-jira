@@ -1,3 +1,5 @@
+.setting-item.tasknotes-jira-preview-setting { display: block; }
+.tasknotes-jira-preview-setting > .setting-item-control { display: block; margin-top: .75rem; }
 .tasknotes-jira-preview__values { border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); }
 .tasknotes-jira-preview__row { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr); gap: 1rem; padding: .5rem .75rem; border-bottom: 1px solid var(--background-modifier-border); }
 .tasknotes-jira-preview__row:last-child { border-bottom: 0; }
@@ -7,4 +9,6 @@
 .tasknotes-jira-preview__error { color: var(--text-error); padding: .75rem 0; }
 .tasknotes-jira-preview__raw { margin-top: 1rem; }
 .tasknotes-jira-preview__toolbar { display: flex; justify-content: flex-end; margin-top: .5rem; }
+.tasknotes-jira-preview__copy { display: inline-flex; align-items: center; gap: .375rem; }
+.tasknotes-jira-preview__copy > [aria-hidden] { display: inline-flex; }
 .tasknotes-jira-preview__raw pre { height: 16rem; min-height: 8rem; max-height: 36rem; resize: vertical; overflow: auto; padding: .75rem; background: var(--background-secondary); border-radius: var(--radius-s); white-space: pre-wrap; }

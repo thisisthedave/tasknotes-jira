@@ -53,7 +53,16 @@ export class JiraMappingSettingTab extends PluginSettingTab {
 		];
 
 		if (this.sampleState === 'error') definitions.push({ name: this.t('settings.sample.errorName'), desc: this.sampleError, searchable: false });
-		if (this.sample) definitions.push({ name: this.t('settings.preview.resolved'), aliases: [this.t('settings.preview.alias'), this.t('settings.preview.raw')], render: (setting) => this.renderPreview(setting.settingEl, this.sample!) });
+		if (this.sample) definitions.push({
+			name: this.t('settings.preview.resolved'),
+			aliases: [this.t('settings.preview.alias'), this.t('settings.preview.raw')],
+			render: (setting) => {
+				setting.setClass('tasknotes-jira-preview-setting').setHeading();
+				// Obsidian can reuse the setting row on update, so replace its previous preview.
+				setting.controlEl.empty();
+				if (this.sample) this.renderPreview(setting.controlEl, this.sample);
+			},
+		});
 
 		definitions.push({
 			type: 'group',
@@ -128,6 +137,7 @@ export class JiraMappingSettingTab extends PluginSettingTab {
 
 	/** Fetches the ephemeral sample used by the declarative settings preview. */
 	private async fetchDeclarativeSample(): Promise<void> {
+		if (this.sampleState === 'loading') return;
 		this.sampleState = 'loading'; this.sampleError = ''; this.updateDeclarativeSettings();
 		try { this.sample = await JiraIssueAdapter.fromApp(this.app).getIssue(this.sampleKey); this.sampleState = 'success'; }
 		catch { this.sample = null; this.sampleState = 'error'; this.sampleError = this.t('settings.sample.fetchError'); }
@@ -140,7 +150,10 @@ export class JiraMappingSettingTab extends PluginSettingTab {
 			new Setting(container).setName(this.t('settings.activeProject.name')).setDesc(this.t('settings.activeProject.description')).addToggle((toggle) => toggle.setValue(this.plugin.settings.useActiveNoteAsProject).onChange(async (value) => { this.plugin.settings.useActiveNoteAsProject = value; await this.plugin.saveSettings(); }));
 			new Setting(container).setName(this.t('settings.sample.name')).setDesc(this.t('settings.sample.description')).addText((text) => { text.setPlaceholder(this.t('import.issueKeyPlaceholder')).setValue(sampleKey).onChange((value) => { sampleKey = value; }); text.inputEl.addEventListener('keydown', (event) => { if (event.key === 'Enter' && state !== 'loading') void fetchSample(); }); }).addButton((button) => button.setButtonText(this.t(state === 'loading' ? 'common.loading' : 'common.fetch')).setDisabled(state === 'loading').onClick(() => void fetchSample()));
 			if (state === 'error') container.createDiv({ cls: 'tasknotes-jira-preview__error', text: error });
-			if (sample) this.renderPreview(container, sample);
+			if (sample) {
+				new Setting(container).setName(this.t('settings.preview.resolved')).setHeading();
+				this.renderPreview(container, sample);
+			}
 			new Setting(container).setName(this.t('settings.fieldSources.heading')).setDesc(this.t('settings.fieldSources.description')).setHeading().addButton((button) => button.setButtonText(this.t('settings.fieldSources.resetButton')).onClick(() => { this.plugin.settings.jiraMapping = createDefaultJiraMappingSettings(); void this.plugin.saveSettings().then(render); }));
 			for (const target of JIRA_MAPPING_TARGETS) this.renderSources(container, target.id, this.plugin.settings.jiraMapping.fields[target.id] ??= [], target.kind === 'list', render);
 			const users = TaskNotesAdapter.fromApp(this.app).getUserFields(); if (users.length) { new Setting(container).setName(this.t('settings.userFields')).setHeading(); for (const field of users) this.renderSources(container, field.displayName, this.plugin.settings.jiraMapping.userFields[field.id] ??= [], field.type === 'list', render); }
@@ -156,8 +169,33 @@ export class JiraMappingSettingTab extends PluginSettingTab {
 		if (list && sources.length) new Setting(container).addButton((button) => button.setButtonText(this.t('common.addSource')).onClick(() => { sources.push({ mode: 'path', value: '' }); void this.plugin.saveSettings().then(rerender); }));
 	}
 	private renderPreview(container: HTMLElement, issue: JiraIssue): void {
-		const preview = container.createDiv('tasknotes-jira-preview'); new Setting(preview).setName(this.t('settings.preview.resolved')).setHeading(); const values = preview.createDiv('tasknotes-jira-preview__values');
+		const preview = container.createDiv('tasknotes-jira-preview');
+		const values = preview.createDiv('tasknotes-jira-preview__values');
 		for (const entry of buildJiraMappingPreview(issue, this.plugin.settings.jiraMapping, TaskNotesAdapter.fromApp(this.app).getUserFields())) { const row = values.createDiv('tasknotes-jira-preview__row'); row.createDiv({ cls: 'tasknotes-jira-preview__label', text: this.fieldLabel(entry.label) }); const shown = entry.status === 'missing' ? this.t('settings.preview.missing') : entry.status === 'invalid' ? this.t('settings.preview.invalid') : typeof entry.value === 'string' ? entry.value : JSON.stringify(entry.value); row.createEl('code', { cls: `tasknotes-jira-preview__value is-${entry.status}`, text: (shown ?? '').slice(0, 500) }); }
-		const serialized = serializeJiraIssuePreview(issue); const details = preview.createEl('details', { cls: 'tasknotes-jira-preview__raw' }); details.createEl('summary', { text: this.t('settings.preview.raw') }); details.createDiv({ cls: 'setting-item-description', text: this.t('settings.preview.rawDescription') }); const toolbar = details.createDiv('tasknotes-jira-preview__toolbar'); const copy = toolbar.createEl('button', { cls: 'clickable-icon', attr: { type: 'button', 'aria-label': this.t('settings.preview.copyAria') } }); setIcon(copy, 'copy'); copy.addEventListener('click', (event) => { event.preventDefault(); void navigator.clipboard.writeText(JSON.stringify(issue, null, 2)).then(() => new Notice(this.t('settings.preview.copied'))).catch(() => new Notice(this.t('settings.preview.copyFailed'))); }); details.createEl('pre', { text: serialized.text }); if (serialized.truncated) details.createDiv({ cls: 'setting-item-description', text: this.t('settings.preview.truncated') });
+		const serialized = serializeJiraIssuePreview(issue);
+		const details = preview.createEl('details', { cls: 'tasknotes-jira-preview__raw' });
+		details.createEl('summary', { text: this.t('settings.preview.raw') });
+		details.createDiv({ cls: 'setting-item-description', text: this.t('settings.preview.rawDescription') });
+		const toolbar = details.createDiv('tasknotes-jira-preview__toolbar');
+		const copy = toolbar.createEl('button', {
+			cls: 'tasknotes-jira-preview__copy',
+			attr: { type: 'button', 'aria-label': this.t('settings.preview.copyAria') },
+		});
+		setIcon(copy.createSpan({ attr: { 'aria-hidden': 'true' } }), 'copy');
+		copy.createSpan({ text: this.t('settings.preview.copy') });
+		copy.addEventListener('click', () => void this.copyIssueJson(issue));
+		details.createEl('pre', { text: serialized.text });
+		if (serialized.truncated) details.createDiv({ cls: 'setting-item-description', text: this.t('settings.preview.truncated') });
+	}
+
+	/** Copies the issue JSON and reports the clipboard result. */
+	private async copyIssueJson(issue: JiraIssue): Promise<void> {
+		try {
+			// Keep the copied JSON complete when the on-screen preview is truncated.
+			await navigator.clipboard.writeText(JSON.stringify(issue, null, 2));
+			new Notice(this.t('settings.preview.copied'));
+		} catch {
+			new Notice(this.t('settings.preview.copyFailed'));
+		}
 	}
 }
